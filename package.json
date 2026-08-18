@@ -1,0 +1,32 @@
+{
+  "name": "universal-proxy-fetch",
+  "version": "1.0.0",
+  "description": "Universal Web Fetch Proxy supporting Cloudflare Workers, Deno Deploy, Vercel, Netlify, and Supabase",
+  "main": "src/cloudflare/index.ts",
+  "type": "module",
+  "scripts": {
+    "dev:cf": "wrangler dev",
+    "deploy:cf": "wrangler deploy",
+    "dev:deno": "deno task start",
+    "dev:vercel": "vercel dev",
+    "deploy:vercel": "vercel --prod",
+    "dev:netlify": "netlify dev",
+    "deploy:netlify": "netlify deploy --prod",
+    "deploy:supabase": "supabase functions deploy proxy --no-verify-jwt"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240405.0",
+    "typescript": "^5.4.5",
+    "wrangler": "^3.50.0"
+  },
+  "keywords": [
+    "proxy",
+    "fetch",
+    "cloudflare-workers",
+    "deno-deploy",
+    "vercel",
+    "netlify",
+    "supabase"
+  ],
+  "license": "MIT"
+}
