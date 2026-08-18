@@ -1,5 +1,5 @@
-import { handleProxyRequest } from "../../../src/core/handler.ts";
+import { handleProxyRequest } from "../_shared/handler.ts";
 
-Deno.serve(async (req: Request) => {
+Deno.serve((req: Request) => {
   return handleProxyRequest(req);
 });
