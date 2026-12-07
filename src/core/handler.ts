@@ -182,6 +182,20 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
     const customUA = request.headers.get("x-proxy-ua");
     if (customUA) headers["User-Agent"] = customUA;
 
+    // Forward credentials to the target via dedicated headers (the proxy's own
+    // Authorization header, if any, is never forwarded).
+    const customAuth = request.headers.get("x-proxy-authorization");
+    if (customAuth) headers["Authorization"] = customAuth;
+
+    const customCookie = request.headers.get("x-proxy-cookie");
+    if (customCookie) headers["Cookie"] = customCookie;
+
+    const customContentType = request.headers.get("x-proxy-content-type");
+    if (customContentType) headers["Content-Type"] = customContentType;
+
+    const customAccept = request.headers.get("x-proxy-accept");
+    if (customAccept) headers["Accept"] = customAccept;
+
     // 5. Setup Fetch Options
     const fetchOptions: RequestInit = {
       method: request.method,
