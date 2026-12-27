@@ -1,6 +1,7 @@
 {
   "tasks": {
-    "start": "deno run --allow-net src/deno/main.ts"
+    "start": "deno run --allow-net --allow-env src/deno/main.ts",
+    "check": "deno check src/deno/main.ts"
   },
   "compilerOptions": {
     "strict": true

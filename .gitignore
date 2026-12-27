@@ -2,6 +2,13 @@ node_modules/
 .wrangler/
 .vercel/
 .netlify/
+supabase/.temp/
+supabase/.branches/
+.dev.vars*
 .env
 .env.*
+!.env.example
 dist/
+coverage/
+*.log
+.DS_Store

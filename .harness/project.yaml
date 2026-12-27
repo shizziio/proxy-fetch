@@ -1,0 +1,56 @@
+apiVersion: harness/v1
+kind: Project
+metadata:
+  name: proxy-fetch
+  group: personal
+  description: Universal Web Standard Fetch Proxy & Signed Media Stream Worker cho Cloudflare Workers, Deno Deploy, Vercel Edge, Netlify Edge và Supabase Functions
+  tags:
+    - TypeScript
+    - Cloudflare Workers
+    - Deno Deploy
+    - Vercel Edge
+    - Netlify Edge
+    - Supabase
+spec:
+  lifecycle: experimental
+  stack:
+    languages:
+      - TypeScript
+    frameworks:
+      - Cloudflare Workers
+      - Deno
+      - Vercel Edge
+      - Netlify Edge
+      - Supabase Edge Functions
+  components:
+    - name: core
+      path: ./src/core
+      type: library
+    - name: cloudflare-worker
+      path: ./src/cloudflare
+      type: worker
+    - name: deno-worker
+      path: ./src/deno
+      type: worker
+    - name: vercel-edge
+      path: ./api
+      type: worker
+    - name: netlify-edge
+      path: ./netlify/edge-functions
+      type: worker
+    - name: supabase-function
+      path: ./supabase/functions/proxy
+      type: worker
+  workflows:
+    test:
+      run: npm test
+    deploy-cf:
+      run: npm run deploy:cf
+    deploy-vercel:
+      run: npm run deploy:vercel
+    deploy-netlify:
+      run: npm run deploy:netlify
+    deploy-supabase:
+      run: npm run deploy:supabase
+  knowledge:
+    - README.md

@@ -1,99 +1,70 @@
-# Universal Proxy Fetch
+# Universal Proxy Fetch & Multi-Platform Media Worker
 
-Multi-platform web fetch proxy supporting 5 serverless / edge hosting providers in a single repository:
+Zero-dependency Web Standard Edge Worker supporting **5 serverless / edge platforms** from a single codebase (`src/core/`):
 
-1. **Cloudflare Workers**
-2. **Deno Deploy**
-3. **Vercel Functions (Edge)**
-4. **Netlify Functions (Edge)**
-5. **Supabase Edge Functions**
+1. **Deno Deploy** (`src/deno/main.ts` + `deno.json`)
+2. **Vercel Edge Functions** (`api/index.ts` + `vercel.json`)
+3. **Netlify Edge Functions** (`netlify/edge-functions/proxy.ts` + `netlify.toml`)
+4. **Cloudflare Workers** (`src/cloudflare/index.ts` + `wrangler.toml`)
+5. **Supabase Edge Functions** (`supabase/functions/proxy/index.ts`)
 
----
-
-## 🚀 Features
-
-- **Standardized Web APIs**: Single shared handler (`src/core/handler.ts`) using standard `Request` / `Response`.
-- **Flexible URL formats**:
-  - Query param: `https://your-proxy.domain/?url=https://example.com/api`
-  - Path prefix: `https://your-proxy.domain/https://example.com/api`
-- **CORS Enabled**: Auto-handles preflight `OPTIONS` and full CORS headers.
-- **Randomized User-Agents**: Built-in rotating desktop/modern browser User-Agent headers.
-- **Full Streaming**: Direct response body streaming for HTML, JSON, images, and binary files.
+Inside `novel-translate`, this repository lives at `apps/proxy-fetch` as an **independent Git repository** (`git@github.com:shizziio/proxy-fetch.git`) ignored by the parent monorepo `.gitignore` and excluded from `pnpm-workspace.yaml` so platform Git integrations and GitHub Actions CI/CD deploy independently.
 
 ---
 
-## 📁 Repository Structure
+## 🚀 Capabilities
 
-```
-├── api/
-│   └── index.ts                  # Vercel Edge Function entrypoint
-├── netlify/
-│   └── edge-functions/
-│       └── proxy.ts              # Netlify Edge Function entrypoint
-├── src/
-│   ├── cloudflare/
-│   │   └── index.ts              # Cloudflare Workers entrypoint
-│   ├── deno/
-│   │   └── main.ts               # Deno Deploy entrypoint
-│   └── core/
-│       └── handler.ts            # Shared proxy logic across all platforms
-├── supabase/
-│   └── functions/
-│       └── proxy/
-│           └── index.ts          # Supabase Edge Function entrypoint
-├── deno.json                     # Deno config
-├── netlify.toml                  # Netlify config
-├── vercel.json                   # Vercel config
-├── wrangler.toml                 # Cloudflare config
-└── package.json
-```
+### 1. Crawler Web Fetch Proxy (`novelctl` / `settings.proxy_urls`)
+- Query param: `https://<worker-domain>/?url=https://example.com/book/1`
+- Path prefix: `https://<worker-domain>/https://example.com/book/1`
+- Rotating desktop/mobile browser fingerprints (`User-Agent`, `Sec-Ch-Ua*`, `Accept-Language`).
+- Custom forwarded target headers via `x-proxy-referer`, `x-proxy-ua`, `x-proxy-cookie`, `x-proxy-authorization`, `x-proxy-content-type`, `x-proxy-accept`.
+
+### 2. Signed Media Stream Worker (`NOVEL_MEDIA_PROXY_URLS`)
+Shares `MEDIA_PROXY_SECRET` (and optional `VBOOK_TOKEN`) with `novel-translate` so all media endpoints work identically across Cloudflare, Deno Deploy, Netlify Edge, Vercel Edge, and Supabase:
+- `GET /health` — Health & `media_enabled` check.
+- `GET /api/v1/media/resolve` — Video source resolution (`abyss`, `91cg1`, `hjw01`, `dplayer`) with quantized signed stream URLs and Edge/Isolate caching.
+- `GET /api/v1/media/image` & `/api/v1/vbook/media/image` — Image proxy + Web Crypto `AES-128-CBC` decryption (`biacea.cn`, `ljsjlr.cn`, `utukdp.cn`), ETag `304`, 30-day CDN/Edge cache.
+- `GET /api/v1/media/hls` & `/api/v1/vbook/media/hls` — HLS `.m3u8` manifest URL rewriting (rewritten to the active worker origin) and 6-hour segment caching.
+- `GET /api/v1/media/stream` — Byte-range MP4 streaming with 4-fragment (`8 MiB`) `abyss-chunk://` coalescing and Web Crypto `AES-256-CTR` streaming prefix decryption.
+- `GET /api/v1/vbook/media/player` — Embedded HLS HTML5 player for vBook extensions.
 
 ---
 
-## 🛠️ Deployment Instructions
+## 🔐 Environment Variables
 
-### 1. Cloudflare Workers
-- **Git Connect**: Link repo to Cloudflare Pages / Workers via Cloudflare Dashboard -> **Workers & Pages** -> **Create Application**.
-- **CLI**:
-  ```bash
-  npx wrangler deploy
-  ```
+Configure these on each deployed platform (Deno Deploy, Vercel, Netlify, Cloudflare, Supabase):
 
-### 2. Deno Deploy
-- **Git Connect**: Go to [Deno Deploy Dashboard](https://dash.deno.com) -> **New Project** -> Select your GitHub repository.
-- **Entrypoint file**: `src/deno/main.ts`
+| Variable | Required | Description |
+| --- | --- | --- |
+| `MEDIA_PROXY_SECRET` | Yes (for media routes) | Must match `NOVEL_MEDIA_PROXY_SECRET` in `novel-translate`. |
+| `VBOOK_TOKEN` | Optional | Fallback signing secret matching `NOVEL_VBOOK_TOKEN`. |
+| `CORS_ALLOWED_ORIGINS` | Optional | Comma-separated origins (e.g. `https://novel.shizzi.online,http://localhost:6001`). |
 
-### 3. Vercel
-- **Git Connect**: Go to [Vercel Dashboard](https://vercel.com/dashboard) -> **Add New Project** -> Import repository. Everything is pre-configured via `api/index.ts` and `vercel.json`.
-- **CLI**:
-  ```bash
-  npx vercel --prod
-  ```
-
-### 4. Netlify
-- **Git Connect**: Go to [Netlify Dashboard](https://app.netlify.com) -> **Add new site** -> **Import an existing project**. Netlify automatically picks up `netlify.toml` and `netlify/edge-functions/proxy.ts`.
-- **CLI**:
-  ```bash
-  npx netlify deploy --prod
-  ```
-
-### 5. Supabase Edge Functions
-- **CLI**:
-  ```bash
-  npx supabase functions deploy proxy --no-verify-jwt
-  ```
-  *(Note: `--no-verify-jwt` allows public fetch calls without requiring an anon API key header).*
-
----
-
-## 📡 Usage Examples
-
-Once deployed to any of the providers, call the endpoint:
+To activate multi-platform media sharding & automatic failover in `novel-translate`, set `NOVEL_MEDIA_PROXY_URLS` (supports optional `*weight` per origin):
 
 ```bash
-# Via query parameter
-curl "https://<your-deployed-domain>/?url=https://httpbin.org/ip"
-
-# Via URL path
-curl "https://<your-deployed-domain>/https://httpbin.org/ip"
+NOVEL_MEDIA_PROXY_URLS=https://novel-media.shizzi.online*3,https://your-project.deno.dev*2,https://your-site.netlify.app,https://your-app.vercel.app
 ```
+
+---
+
+## 🧪 Local Verification
+
+```bash
+npm install
+npm run typecheck
+npm test
+```
+
+---
+
+## ⚙️ CI/CD (`.github/workflows/ci-cd.yml`)
+
+Every push / PR runs Node 22 unit tests, TypeScript check, and `deno check src/deno/main.ts`.
+On pushes to `main` (or manual `workflow_dispatch`), GitHub Actions automatically deploys to any platform whose repository secrets/variables are configured (or skips CLI deploy cleanly if you use native Git integration in Deno/Vercel/Netlify dashboards):
+
+- **Deno Deploy**: Repository variable `DENO_PROJECT_NAME` (+ optional `DENO_DEPLOY_TOKEN` secret or GitHub OIDC).
+- **Vercel Edge**: Secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+- **Netlify Edge**: Secrets `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`.
+- **Cloudflare Workers**: Secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.

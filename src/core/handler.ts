@@ -1,7 +1,9 @@
 /**
- * Universal Proxy Fetch - Advanced Browser Fingerprint & Header Rotation
+ * Universal Proxy Fetch & Multi-Platform Signed Media Worker
  * Compatible with Cloudflare Workers, Deno Deploy, Vercel Edge, Netlify Edge, Supabase Functions.
  */
+import { type ExecutionContextLike, type ProxyEnv, resolveRuntimeEnv } from "./env.ts";
+import { handleMediaRequest, isMediaRoutePath, type MediaHandlerOptions } from "./media.ts";
 
 interface BrowserProfile {
   userAgent: string;
@@ -94,8 +96,23 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "*",
 };
 
-export async function handleProxyRequest(request: Request): Promise<Response> {
-  // 1. Handle CORS Preflight
+export interface HandleRequestOptions extends MediaHandlerOptions {}
+
+export async function handleProxyRequest(
+  request: Request,
+  explicitEnv?: Partial<ProxyEnv>,
+  ctx?: ExecutionContextLike,
+  options?: HandleRequestOptions,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const env = resolveRuntimeEnv(explicitEnv);
+
+  // 0. Route Signed Media Worker & Health endpoints when matched
+  if (isMediaRoutePath(url.pathname)) {
+    return handleMediaRequest(request, env, ctx, options);
+  }
+
+  // 1. Handle CORS Preflight for general crawler proxy
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
@@ -103,8 +120,20 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
     });
   }
 
+  // 1b. Optional token guard against public open-proxy scanners when PROXY_AUTH_TOKEN is configured
+  const requiredToken = (env.PROXY_AUTH_TOKEN || "").trim();
+  if (requiredToken) {
+    const provided =
+      (request.headers.get("x-proxy-token") || url.searchParams.get("token") || "").trim();
+    if (provided !== requiredToken) {
+      return new Response(JSON.stringify({ error: "unauthorized_proxy" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
   // 2. Resolve Target URL
-  const url = new URL(request.url);
   let targetUrl = url.searchParams.get("url");
 
   // Support path-based URLs (/https://example.com/...)
@@ -122,6 +151,7 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
         usage: {
           query_param: "?url=https://example.com",
           path_format: "/https://example.com",
+          media_routes: ["/health", "/api/v1/media/*", "/api/v1/vbook/media/*"],
         },
       }),
       {
@@ -130,9 +160,11 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
           "Content-Type": "application/json",
           ...CORS_HEADERS,
         },
-      }
+      },
     );
   }
+
+  const doFetch = options?.fetchImpl || fetch;
 
   try {
     const parsedTarget = new URL(targetUrl);
@@ -145,7 +177,7 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
             "Content-Type": "application/json",
             ...CORS_HEADERS,
           },
-        }
+        },
       );
     }
 
@@ -156,7 +188,8 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
     // 4. Construct Natural Headers
     const headers: Record<string, string> = {
       "User-Agent": profile.userAgent,
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+      Accept:
+        "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
       "Accept-Language": acceptLang,
       "Accept-Encoding": "gzip, deflate, br, zstd",
       "Cache-Control": "max-age=0",
@@ -165,25 +198,21 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
       "Sec-Fetch-Site": "none",
       "Sec-Fetch-User": "?1",
       "Upgrade-Insecure-Requests": "1",
-      "Referer": `${parsedTarget.origin}/`,
+      Referer: `${parsedTarget.origin}/`,
     };
 
-    // Add Client Hints if Chromium-based
     if (profile.secChUa) {
       headers["Sec-Ch-Ua"] = profile.secChUa;
       if (profile.secChUaPlatform) headers["Sec-Ch-Ua-Platform"] = profile.secChUaPlatform;
       if (profile.secChUaMobile) headers["Sec-Ch-Ua-Mobile"] = profile.secChUaMobile;
     }
 
-    // Allow incoming custom headers overrides (prefixed with x-proxy- or standard)
     const customReferer = request.headers.get("x-proxy-referer");
     if (customReferer) headers["Referer"] = customReferer;
 
     const customUA = request.headers.get("x-proxy-ua");
     if (customUA) headers["User-Agent"] = customUA;
 
-    // Forward credentials to the target via dedicated headers (the proxy's own
-    // Authorization header, if any, is never forwarded).
     const customAuth = request.headers.get("x-proxy-authorization");
     if (customAuth) headers["Authorization"] = customAuth;
 
@@ -206,7 +235,7 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
       fetchOptions.body = await request.arrayBuffer();
     }
 
-    const targetResponse = await fetch(targetUrl, fetchOptions);
+    const targetResponse = await doFetch(targetUrl, fetchOptions);
 
     // 6. Build and inject CORS into Response
     const responseHeaders = new Headers(targetResponse.headers);
@@ -231,7 +260,7 @@ export async function handleProxyRequest(request: Request): Promise<Response> {
           "Content-Type": "application/json",
           ...CORS_HEADERS,
         },
-      }
+      },
     );
   }
 }

@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src/**/*", "api/**/*", "netlify/**/*", "supabase/**/*"]
+  "include": ["src/**/*", "api/**/*", "netlify/**/*", "supabase/**/*", "test/**/*"]
 }
