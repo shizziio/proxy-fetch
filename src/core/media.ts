@@ -587,20 +587,19 @@ export async function rewriteHlsManifestAsync(
   return out.join("\n");
 }
 
-export function isAuthKeyFresh(
-  rawUrl: string,
-  minRemainingSeconds = 180,
-  nowSeconds = Math.floor(Date.now() / 1000),
-): boolean {
+const AUTH_KEY_TTL_SECONDS = 30 * 60;
+
+export function isAuthKeyFresh(rawUrl: string, minRemainingSeconds = 180, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
   try {
     const u = new URL(rawUrl);
     const authKey = u.searchParams.get("auth_key");
     if (!authKey) return true;
     const m = /^(\d{10})-/.exec(authKey.trim());
     if (!m) return true;
-    const exp = Number.parseInt(m[1], 10);
-    if (!Number.isFinite(exp)) return true;
-    return exp - nowSeconds > minRemainingSeconds;
+    const signedAt = Number.parseInt(m[1], 10);
+    if (!Number.isFinite(signedAt)) return true;
+    const expiresAt = signedAt + AUTH_KEY_TTL_SECONDS;
+    return expiresAt - nowSeconds > minRemainingSeconds;
   } catch {
     return true;
   }
@@ -1052,7 +1051,7 @@ async function resolveHjw01Video(
     if (err instanceof Error && err.message === "paid_video_locked") throw err;
   }
 
-  if (sources.length === 0 || sources.some((s) => !isAuthKeyFresh(s.url))) {
+  if (sources.length === 0) {
     sources.length = 0;
     seen.clear();
     const fetchSsr = async (bustCache: boolean) => {
@@ -1110,12 +1109,6 @@ async function resolveHjw01Video(
 
     if (sources.length === 0) {
       extractFromHtml(pageHtml);
-      if (sources.some((s) => !isAuthKeyFresh(s.url))) {
-        sources.length = 0;
-        seen.clear();
-        pageHtml = await fetchSsr(true);
-        extractFromHtml(pageHtml);
-      }
     }
   }
 

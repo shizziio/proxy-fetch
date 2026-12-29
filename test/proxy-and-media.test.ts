@@ -8,6 +8,7 @@ import {
   buildAbyssSoraUrl,
   encryptHjw01ApiRequest,
   decryptHjw01ApiPayload,
+  isAuthKeyFresh,
   type AbyssChunkMeta,
 } from "../src/core/media.ts";
 import type { EdgeCacheLike, ProxyEnv } from "../src/core/env.ts";
@@ -55,6 +56,17 @@ test("Web Standard crypto matches Node crypto (MD5, HMAC-SHA256, HJW01 AES-128-C
   assert.equal(
     soraUrl,
     "https://l5lvcqb3k24.sssrr.org/sora/114680527/S0p4MS92YXk5Q3Z2SWN5SktwTmovb1MzN29HRlBqWDRNaTRlWjRJejA1L3h3RHhP",
+  );
+});
+
+test("Treats hjw01 auth_key timestamp as signing time, not expiry", () => {
+  assert.equal(
+    isAuthKeyFresh("https://hls.wobiuy.cn/a.m3u8?auth_key=1799999990-abc-0-def", 180, 1800000000),
+    true,
+  );
+  assert.equal(
+    isAuthKeyFresh("https://hls.wobiuy.cn/a.m3u8?auth_key=1799990000-abc-0-def", 180, 1800000000),
+    false,
   );
 });
 
