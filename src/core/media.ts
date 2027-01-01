@@ -40,6 +40,7 @@ const HJW01_SIGN_KEY = "5589d41f92a597d016b037ac37db243d";
 
 const IMAGE_HOST_SUFFIXES = [
   "biacea.cn",
+  "hiqmu9.top",
   "ljsjlr.cn",
   "utukdp.cn",
   "hjw01.com",
@@ -50,6 +51,7 @@ const IMAGE_HOST_SUFFIXES = [
   "im.ge",
   "haijiao.com",
   "paidaa.com",
+  "postimg.cc",
   "turboimg.net",
 ];
 const EXACT_IMAGE_HOSTS = new Set(["s.w.org"]);
@@ -416,6 +418,8 @@ function isEncryptedAssetImageHost(host: string): boolean {
   return (
     host === "biacea.cn" ||
     host.endsWith(".biacea.cn") ||
+    host === "hiqmu9.top" ||
+    host.endsWith(".hiqmu9.top") ||
     host === "ljsjlr.cn" ||
     host.endsWith(".ljsjlr.cn") ||
     host === "utukdp.cn" ||
@@ -425,6 +429,8 @@ function isEncryptedAssetImageHost(host: string): boolean {
 
 function isHjw01ImageHost(host: string): boolean {
   return (
+    host === "hiqmu9.top" ||
+    host.endsWith(".hiqmu9.top") ||
     host === "ljsjlr.cn" ||
     host.endsWith(".ljsjlr.cn") ||
     host === "utukdp.cn" ||
